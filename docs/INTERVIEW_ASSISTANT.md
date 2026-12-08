@@ -42,6 +42,7 @@ TENCENT_ASR_HOTWORD_LIST=（可选，如 RAG|10,Agent|10）
 - `16k_zh_en`：中英混合大模型引擎，适合技术面试，推荐默认。
 - `Hy-ASR-3.0-preview`：大模型 2.0，单次约 5 分钟；客户端会在 4.5 分钟无缝重连。
 - 腾讯云 ASR 2.0 约 1 元/小时/路；双通道一场 1 小时约 2 元。
+- 旧版 `INTERVIEW_ASR_URL` / `INTERVIEW_ASR_TOKEN` 已废弃，生产链路不再读取。
 
 ## 启动 Web
 
