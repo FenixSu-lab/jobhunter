@@ -13,6 +13,10 @@ from datetime import datetime
 import pymysql
 from pymysql.cursors import DictCursor
 
+from .env import load_local_env
+
+load_local_env()
+
 # ---- 连接配置（全部从环境变量读取，禁止在代码里写死凭据）----
 DB_HOST = os.environ.get("DATABASE_HOST", "127.0.0.1")
 DB_PORT = int(os.environ.get("DATABASE_PORT", "3306"))

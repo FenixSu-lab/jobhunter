@@ -9,25 +9,10 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-BASE_DIR = Path(__file__).resolve().parents[2]
+from jobhunter.core.env import BASE_DIR, load_local_env
 
 
-def _load_local_env() -> None:
-    path = BASE_DIR / ".env"
-    if not path.exists():
-        return
-    for line in path.read_text(encoding="utf-8").splitlines():
-        text = line.strip()
-        if not text or text.startswith("#") or "=" not in text:
-            continue
-        key, value = text.split("=", 1)
-        key = key.strip()
-        value = value.strip().strip("'\"")
-        if key and (key not in os.environ or not os.environ.get(key)):
-            os.environ[key] = value
-
-
-_load_local_env()
+load_local_env()
 
 
 def get_data_dir() -> Path:
