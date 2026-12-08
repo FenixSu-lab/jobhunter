@@ -12,6 +12,7 @@ correct.
 from __future__ import annotations
 
 import asyncio
+import array
 import base64
 import hashlib
 import hmac
@@ -152,6 +153,12 @@ class TencentAsrChannel:
         self._paused = False
         self._task: asyncio.Task[None] | None = None
         self._ws: Any = None
+        self._endpoint_task: asyncio.Task[None] | None = None
+        self._last_partial: dict[str, Any] | None = None
+        self._last_partial_at = 0.0
+        self._last_voice_at = 0.0
+        self._finalized_segments: set[str] = set()
+        self._endpoint_delay = 0.9
 
     async def start(self) -> None:
         self._task = asyncio.create_task(self._run(), name=f"tencent-asr-{self.channel}")
@@ -159,6 +166,7 @@ class TencentAsrChannel:
     async def send(self, pcm: bytes) -> None:
         if self._stopped or self._paused or not pcm:
             return
+        self._update_voice_activity(pcm)
         if self.queue.full():
             try:
                 self.queue.get_nowait()
@@ -178,6 +186,7 @@ class TencentAsrChannel:
 
     async def stop(self) -> None:
         self._stopped = True
+        self._cancel_endpoint()
         try:
             self.queue.put_nowait(None)
         except asyncio.QueueFull:
@@ -200,6 +209,10 @@ class TencentAsrChannel:
         backoff = 1.0
         while not self._stopped:
             self._trim_queue(100)
+            self._cancel_endpoint()
+            self._last_partial = None
+            self._last_voice_at = time.monotonic()
+            self._finalized_segments.clear()
             voice_id = uuid.uuid4().hex
             url = build_signed_url(self.config, voice_id)
             rotate: asyncio.Task[None] | None = None
@@ -244,10 +257,11 @@ class TencentAsrChannel:
                                 payload, channel=self.channel, voice_id=voice_id
                             )
                             if event:
-                                await self.emit(event)
+                                await self._handle_event(event)
                             if payload.get("final") == 1:
                                 break
                     finally:
+                        self._cancel_endpoint()
                         sender.cancel()
                         try:
                             await sender
@@ -295,6 +309,72 @@ class TencentAsrChannel:
                 self.queue.get_nowait()
             except asyncio.QueueEmpty:
                 break
+
+    async def _handle_event(self, event: dict[str, Any]) -> None:
+        data = event.get("data") or {}
+        segment_id = str(data.get("segment_id") or "")
+        if event.get("type") == "transcript.final":
+            self._cancel_endpoint()
+            if segment_id in self._finalized_segments:
+                return
+            self._finalized_segments.add(segment_id)
+            await self.emit(event)
+            return
+        if segment_id in self._finalized_segments:
+            return
+        self._last_partial = event
+        self._last_partial_at = time.monotonic()
+        self._cancel_endpoint()
+        self._endpoint_task = asyncio.create_task(self._endpoint_after())
+
+    async def _endpoint_after(self) -> None:
+        try:
+            await asyncio.sleep(self._endpoint_delay)
+            while not self._stopped:
+                if self._last_partial is None:
+                    return
+                if (
+                    time.monotonic() - self._last_partial_at
+                    < self._endpoint_delay * 0.9
+                ):
+                    return
+                if time.monotonic() - self._last_voice_at >= 0.6:
+                    break
+                if time.monotonic() - self._last_partial_at >= 6.0:
+                    break
+                await asyncio.sleep(0.1)
+            if self._stopped or self._last_partial is None:
+                return
+            event = self._last_partial
+            data = event.get("data") or {}
+            segment_id = str(data.get("segment_id") or "")
+            if segment_id in self._finalized_segments:
+                return
+            self._finalized_segments.add(segment_id)
+            final_event = {**event, "type": "transcript.final"}
+            await self.emit(final_event)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            return
+
+    def _update_voice_activity(self, pcm: bytes) -> None:
+        if len(pcm) < 2:
+            return
+        samples = array.array("h")
+        samples.frombytes(pcm[: len(pcm) - (len(pcm) % 2)])
+        if not samples:
+            return
+        energy = sum(value * value for value in samples) / len(samples)
+        # ~-40 dBFS; speech is normally well above this, room noise is below.
+        if energy > (0.01 * 32768) ** 2:
+            self._last_voice_at = time.monotonic()
+
+    def _cancel_endpoint(self) -> None:
+        task = self._endpoint_task
+        self._endpoint_task = None
+        if task is not None and not task.done():
+            task.cancel()
 
     async def _send_loop(self, ws: Any) -> None:
         started = time.monotonic()

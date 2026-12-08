@@ -1,9 +1,11 @@
 from urllib.parse import parse_qs, urlparse
 
 import asyncio
+import time
 
 import jobhunter.interview.tencent_asr as tencent_asr
 from jobhunter.interview.tencent_asr import (
+    TencentAsrChannel,
     TencentAsrConfig,
     TencentAsrSession,
     build_signed_url,
@@ -110,3 +112,35 @@ def test_session_routes_frames_by_channel(monkeypatch):
 
     asyncio.run(run())
     assert sent == [("interviewer", b"interviewer"), ("candidate", b"candidate")]
+
+
+def test_local_endpoint_emits_final_after_partial_stabilizes():
+    events = []
+
+    async def emit(event):
+        events.append(event)
+
+    async def run():
+        channel = TencentAsrChannel("interviewer", CONFIG, emit)
+        channel._endpoint_delay = 0.1
+        channel._last_voice_at = time.monotonic() - 1
+        partial = parse_tencent_result(
+            {
+                "code": 0,
+                "result": {
+                    "slice_type": 1,
+                    "index": 1,
+                    "start_time": 0,
+                    "end_time": 1200,
+                    "voice_text_str": "请介绍一个 RAG 项目",
+                },
+            },
+            channel="interviewer",
+            voice_id="v1",
+        )
+        await channel._handle_event(partial)
+        await asyncio.sleep(0.4)
+
+    asyncio.run(run())
+    assert events[-1]["type"] == "transcript.final"
+    assert events[-1]["data"]["text"] == "请介绍一个 RAG 项目"

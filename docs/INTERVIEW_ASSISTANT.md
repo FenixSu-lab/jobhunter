@@ -50,6 +50,7 @@ python tools\check_tencent_asr.py
 - `Hy-ASR-3.0-preview`：大模型 2.0，单次约 5 分钟；客户端会在 4.5 分钟无缝重连，推荐默认。
 - `16k_zh_en`：大模型 1.0 中英引擎，长连接稳定，作为连续会议备选。
 - 腾讯云 ASR 2.0 约 1 元/小时/路；双通道一场 1 小时约 2 元。
+- 腾讯 2.0 的 `slice_type=2` 可能只在结束包返回；客户端会在 partial 稳定约 0.9 秒、且本地音频静音 0.6 秒后合成 `transcript.final`，保证问题检测实时触发。
 - 旧版 `INTERVIEW_ASR_URL` / `INTERVIEW_ASR_TOKEN` 已废弃，生产链路不再读取。
 
 ## 启动 Web
