@@ -171,6 +171,7 @@ class TencentAsrChannel:
 
     def pause(self) -> None:
         self._paused = True
+        self._trim_queue(0)
 
     def resume(self) -> None:
         self._paused = False
