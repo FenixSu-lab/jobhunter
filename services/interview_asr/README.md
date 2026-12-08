@@ -1,5 +1,9 @@
 # Interview ASR
 
+> **Legacy / not used in production.** The interview assistant now uses
+> Tencent Cloud real-time ASR 2.0. This CPU FunASR service is kept only for
+> offline experiments and is not part of the live interview path.
+
 CPU-only Chinese streaming transcription over a Tailscale-private WebSocket.
 
 ## Start

@@ -24,17 +24,29 @@ def test_deepseek_settings_are_persisted_without_plaintext_response(tmp_path, mo
 def test_interview_settings_are_persisted_and_validated(tmp_path, monkeypatch):
     env_path = tmp_path / ".env"
     monkeypatch.setattr(settings, "ENV_PATH", env_path)
-    monkeypatch.delenv("INTERVIEW_ASR_URL", raising=False)
-    monkeypatch.delenv("INTERVIEW_ASR_TOKEN", raising=False)
+    monkeypatch.delenv("TENCENT_ASR_APP_ID", raising=False)
+    monkeypatch.delenv("TENCENT_ASR_SECRET_ID", raising=False)
+    monkeypatch.delenv("TENCENT_ASR_SECRET_KEY", raising=False)
+    monkeypatch.delenv("TENCENT_ASR_ENGINE", raising=False)
+    monkeypatch.delenv("TENCENT_ASR_HOTWORD_ID", raising=False)
     monkeypatch.delenv("INTERVIEW_RETENTION_DAYS", raising=False)
 
     status = settings.update_interview(
-        asr_url="ws://100.64.0.5:8766/v1/asr/stream",
-        asr_token="test-token",
+        app_id="1250000000",
+        secret_id="secret-id",
+        secret_key="secret-key",
+        engine="16k_zh_en",
+        hotword_id="hotword-table",
         retention_days=99,
     )
 
-    assert status["asr_url"].startswith("ws://100.64.0.5")
-    assert status["token_configured"] is True
+    assert status["provider"] == "tencent"
+    assert status["configured"] is True
+    assert status["app_id"] == "1250000000"
+    assert status["secret_id_configured"] is True
+    assert status["secret_key_configured"] is True
     assert status["retention_days"] == 30
-    assert "test-token" not in str(status)
+    assert "secret-key" not in str(status)
+    text = env_path.read_text(encoding="utf-8")
+    assert "TENCENT_ASR_SECRET_KEY=secret-key" in text
+    assert "TENCENT_ASR_HOTWORD_ID=hotword-table" in text

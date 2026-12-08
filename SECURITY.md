@@ -6,7 +6,8 @@ This repository reads credentials from environment variables / `.env` only:
 
 - `DEEPSEEK_API_KEY` — model API key.
 - `DATABASE_PASSWORD` — MySQL password.
-- `INTERVIEW_ASR_TOKEN` — private ASR service token.
+- `TENCENT_ASR_SECRET_ID` / `TENCENT_ASR_SECRET_KEY` — Tencent Cloud ASR credentials.
+- `INTERVIEW_ASR_TOKEN` — legacy local ASR only; not used by the live path.
 
 `.env`, browser profiles (`_userdata/`, `_profile_*/`), runtime data (`data/`),
 generated output (`output/`), private resume profiles (`config/resumes/local/`),

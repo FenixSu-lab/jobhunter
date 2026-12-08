@@ -5,7 +5,6 @@ import json
 from collections import defaultdict
 from typing import Any
 
-import websockets
 from fastapi import (
     APIRouter,
     File,
@@ -24,6 +23,7 @@ from jobhunter.control.settings import get_setting
 
 from . import store
 from .coach import InterviewCoach, InterviewCoachError
+from .tencent_asr import TencentAsrConfig, TencentAsrSession
 
 router = APIRouter()
 
@@ -231,13 +231,15 @@ def download_recording(session_id: str, recording_id: int):
     return Response(content=data, media_type=metadata["mime_type"])
 
 
-def _remote_asr_url() -> str:
-    url = get_setting("INTERVIEW_ASR_URL", "").strip()
-    if not url:
-        return ""
-    if url.endswith("/v1/asr/stream"):
-        return url
-    return url.rstrip("/") + "/v1/asr/stream"
+def _tencent_config() -> TencentAsrConfig:
+    return TencentAsrConfig(
+        app_id=get_setting("TENCENT_ASR_APP_ID", "").strip(),
+        secret_id=get_setting("TENCENT_ASR_SECRET_ID", "").strip(),
+        secret_key=get_setting("TENCENT_ASR_SECRET_KEY", "").strip(),
+        engine=get_setting("TENCENT_ASR_ENGINE", "16k_zh_en").strip() or "16k_zh_en",
+        hotword_id=get_setting("TENCENT_ASR_HOTWORD_ID", "").strip(),
+        hotword_list=get_setting("TENCENT_ASR_HOTWORD_LIST", "").strip(),
+    )
 
 
 async def _schedule_question(session_id: str, text: str) -> None:
@@ -328,16 +330,16 @@ async def interview_socket(socket: WebSocket, session_id: str):
     await hub.add(session_id, socket)
     await socket.send_json({"type": "session.snapshot", "data": session})
 
-    upstream = None
-    upstream_reader = None
+    asr_session: TencentAsrSession | None = None
     try:
         while True:
             message = await socket.receive()
             if message.get("type") == "websocket.disconnect":
                 break
             if message.get("bytes") is not None:
-                if upstream is not None:
-                    await upstream.send(message["bytes"])
+                payload = message["bytes"]
+                if asr_session is not None and len(payload) > 1:
+                    await asr_session.send(payload[0], payload[1:])
                 continue
             raw = message.get("text")
             if not raw:
@@ -348,73 +350,55 @@ async def interview_socket(socket: WebSocket, session_id: str):
                 continue
             event_type = event.get("type")
             if event_type == "audio.start":
-                remote_url = _remote_asr_url()
-                if not remote_url:
+                config = _tencent_config()
+                if not config.configured:
                     await socket.send_json(
                         {
                             "type": "asr.error",
-                            "message": "未配置 INTERVIEW_ASR_URL",
+                            "message": "未配置腾讯云 ASR AppID / SecretID / SecretKey",
                         }
                     )
                     continue
-                token = get_setting("INTERVIEW_ASR_TOKEN", "")
-                headers = {"Authorization": f"Bearer {token}"} if token else {}
-                upstream = await websockets.connect(
-                    remote_url,
-                    additional_headers=headers,
-                    max_size=8 * 1024 * 1024,
+                if asr_session is not None:
+                    await asr_session.stop()
+                asr_session = TencentAsrSession(
+                    config,
+                    emit=lambda remote_event: _persist_remote_event(
+                        session_id, remote_event
+                    ),
                 )
-                await upstream.send(
-                    json.dumps(
-                        {
-                            "type": "stream.start",
-                            "session_id": session_id,
-                            "sample_rate": 16000,
-                            "encoding": "pcm_s16le",
-                            "channels": {"0": "interviewer", "1": "candidate"},
-                        }
-                    )
+                await asr_session.start()
+                await socket.send_json(
+                    {
+                        "type": "asr.ready",
+                        "provider": "tencent",
+                        "engine": config.engine,
+                    }
                 )
-
-                async def read_remote(connection):
-                    try:
-                        async for payload in connection:
-                            if isinstance(payload, bytes):
-                                continue
-                            try:
-                                remote_event = json.loads(payload)
-                            except json.JSONDecodeError:
-                                continue
-                            await _persist_remote_event(session_id, remote_event)
-                    except Exception as exc:
-                        await hub.broadcast(
-                            session_id,
-                            {"type": "asr.error", "message": str(exc)},
-                        )
-
-                upstream_reader = asyncio.create_task(read_remote(upstream))
-                await socket.send_json({"type": "asr.ready"})
-            elif event_type in {"audio.pause", "audio.resume", "stream.stop"}:
-                if upstream is not None:
-                    await upstream.send(raw)
+            elif event_type == "audio.pause":
+                if asr_session is not None:
+                    asr_session.pause()
+            elif event_type == "audio.resume":
+                if asr_session is not None:
+                    asr_session.resume()
+            elif event_type == "stream.stop":
+                if asr_session is not None:
+                    await asr_session.stop()
+                    asr_session = None
             elif event_type == "session.pause":
                 store.update_session(session_id, status="paused")
-                if upstream is not None:
-                    await upstream.send(json.dumps({"type": "audio.pause"}))
+                if asr_session is not None:
+                    asr_session.pause()
                 await hub.broadcast(session_id, {"type": "session.paused"})
             elif event_type == "session.resume":
                 store.update_session(session_id, status="running")
-                if upstream is not None:
-                    await upstream.send(json.dumps({"type": "audio.resume"}))
+                if asr_session is not None:
+                    asr_session.resume()
                 await hub.broadcast(session_id, {"type": "session.resumed"})
             elif event_type == "session.stop":
-                if upstream is not None:
-                    await upstream.send(json.dumps({"type": "stream.stop"}))
-                    if upstream_reader:
-                        try:
-                            await asyncio.wait_for(upstream_reader, timeout=4)
-                        except (asyncio.TimeoutError, Exception):
-                            pass
+                if asr_session is not None:
+                    await asr_session.stop()
+                    asr_session = None
                 store.update_session(
                     session_id, status="completed", ended_at=store.now_iso()
                 )
@@ -460,8 +444,6 @@ async def interview_socket(socket: WebSocket, session_id: str):
     except WebSocketDisconnect:
         pass
     finally:
+        if asr_session is not None:
+            await asr_session.stop()
         await hub.remove(session_id, socket)
-        if upstream_reader:
-            upstream_reader.cancel()
-        if upstream:
-            await upstream.close()

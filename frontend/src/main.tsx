@@ -960,6 +960,7 @@ function InterviewOverlay({ sessionId }) {
   const [chatMessages, setChatMessages] = useState([]);
   const [command, setCommand] = useState("");
   const [levels, setLevels] = useState({ interviewer: 0, candidate: 0 });
+  const [channelStatus, setChannelStatus] = useState({ interviewer: "idle", candidate: "idle" });
   const socketRef = useRef(null);
   const streamsRef = useRef([]);
   const nodesRef = useRef([]);
@@ -1015,7 +1016,15 @@ function InterviewOverlay({ sessionId }) {
     if (!event || !event.type) return;
     if (event.type === "asr.ready") {
       setSocketReady(true);
-      setStatus("转写中");
+      setStatus("腾讯云 ASR 转写中");
+      setChannelStatus({ interviewer: "connecting", candidate: "connecting" });
+    } else if (event.type === "asr.status") {
+      const state = event.data?.state;
+      const channel = event.data?.channel === "candidate" ? "candidate" : "interviewer";
+      setChannelStatus((current) => ({ ...current, [channel]: state || "unknown" }));
+      const label = channel === "candidate" ? "我" : "面试官";
+      if (state === "reconnecting") setStatus(`${label}通道重连中`);
+      else if (state === "connected") setStatus("腾讯云 ASR 转写中");
     } else if (event.type === "transcript.partial" || event.type === "transcript.final") {
       const row = event.data;
       setTranscript((items) => {
@@ -1196,6 +1205,7 @@ function InterviewOverlay({ sessionId }) {
         <strong>{session?.job_title || "面试助手"}</strong>
         <span>{status}</span>
         <span className="sound">面试官 {soundLevelLabel(levels.interviewer)} · 我 {soundLevelLabel(levels.candidate)}</span>
+        <span className="sound">通道：面试官 {channelStatus.interviewer} · 我 {channelStatus.candidate}</span>
         <button className="secondary" onClick={recording ? togglePause : startRecording}>{recording ? (paused ? "继续" : "暂停") : "开始录音"}</button>
         <button className="secondary" onClick={toggleExpanded}>{expanded ? "收起" : "展开"}</button>
         <button className="danger" onClick={stopRecording}>结束</button>
@@ -1240,8 +1250,11 @@ function Settings({ notify }) {
   const [model, setModel] = useState("deepseek-chat");
   const [baseUrl, setBaseUrl] = useState("https://api.deepseek.com");
   const [interviewStatus, setInterviewStatus] = useState(null);
-  const [asrUrl, setAsrUrl] = useState("");
-  const [asrToken, setAsrToken] = useState("");
+  const [asrAppId, setAsrAppId] = useState("");
+  const [asrSecretId, setAsrSecretId] = useState("");
+  const [asrSecretKey, setAsrSecretKey] = useState("");
+  const [asrEngine, setAsrEngine] = useState("16k_zh_en");
+  const [asrHotwordId, setAsrHotwordId] = useState("");
   const [retentionDays, setRetentionDays] = useState(7);
 
   async function load() {
@@ -1251,27 +1264,33 @@ function Settings({ notify }) {
       setModel(data.deepseek.model || "deepseek-chat");
       setBaseUrl(data.deepseek.base_url || "https://api.deepseek.com");
       setInterviewStatus(data.interview);
-      setAsrUrl(data.interview?.asr_url || "");
+      setAsrAppId(data.interview?.app_id || "");
+      setAsrEngine(data.interview?.engine || "16k_zh_en");
+      setAsrHotwordId(data.interview?.hotword_id || "");
       setRetentionDays(data.interview?.retention_days ?? 7);
     } catch (error) {
       notify(error.message, "error");
     }
   }
 
-  async function saveInterview(clearAsrToken = false) {
+  async function saveInterview(clearSecretKey = false) {
     try {
       const data = await api("/api/settings/interview", {
         method: "PUT",
         body: JSON.stringify({
-          asr_url: asrUrl,
-          asr_token: asrToken,
+          app_id: asrAppId,
+          secret_id: asrSecretId,
+          secret_key: asrSecretKey,
+          engine: asrEngine,
+          hotword_id: asrHotwordId,
           retention_days: Number(retentionDays),
-          clear_asr_token: clearAsrToken
+          clear_secret_key: clearSecretKey
         })
       });
       setInterviewStatus(data.interview);
-      setAsrToken("");
-      notify(clearAsrToken ? "转写令牌已清除" : "面试转写配置已保存", "success");
+      setAsrSecretId("");
+      setAsrSecretKey("");
+      notify(clearSecretKey ? "腾讯云 ASR 密钥已清除" : "腾讯云 ASR 配置已保存", "success");
     } catch (error) {
       notify(error.message, "error");
     }
@@ -1328,30 +1347,55 @@ function Settings({ notify }) {
         )}
       </Panel>
       <Panel
-        title="面试转写服务器"
+        title="腾讯云实时 ASR 2.0"
         actions={<button onClick={() => saveInterview(false)}>保存配置</button>}
       >
         <div className="metrics">
-          <Metric label="接入地址" value={interviewStatus?.asr_url || "未配置"} />
-          <Metric label="令牌" value={interviewStatus?.token_configured ? "已配置" : "未配置"} />
+          <Metric label="服务" value="腾讯云 ASR 2.0" />
+          <Metric label="状态" value={interviewStatus?.configured ? "已配置" : "未配置"} />
+          <Metric label="引擎" value={interviewStatus?.engine || asrEngine} />
           <Metric label="本地留存" value={`${interviewStatus?.retention_days ?? retentionDays} 天`} />
         </div>
         <label>
-          转写 WebSocket 地址
+          AppID
           <input
-            value={asrUrl}
-            onChange={(event) => setAsrUrl(event.target.value)}
-            placeholder="ws://100.x.x.x:8766/v1/asr/stream"
+            value={asrAppId}
+            onChange={(event) => setAsrAppId(event.target.value)}
+            placeholder="腾讯云账号中心 APPID"
           />
         </label>
         <label>
-          转写访问令牌
+          SecretID
+          <input
+            autoComplete="off"
+            value={asrSecretId}
+            onChange={(event) => setAsrSecretId(event.target.value)}
+            placeholder={interviewStatus?.secret_id_configured ? "已配置；留空表示不修改" : "API 密钥 SecretID"}
+          />
+        </label>
+        <label>
+          SecretKey
           <input
             type="password"
             autoComplete="off"
-            value={asrToken}
-            onChange={(event) => setAsrToken(event.target.value)}
-            placeholder={interviewStatus?.token_configured ? "已配置；留空表示不修改" : "与服务端 INTERVIEW_ASR_TOKEN 相同"}
+            value={asrSecretKey}
+            onChange={(event) => setAsrSecretKey(event.target.value)}
+            placeholder={interviewStatus?.secret_key_configured ? "已配置；留空表示不修改" : "API 密钥 SecretKey"}
+          />
+        </label>
+        <label>
+          识别引擎
+          <select value={asrEngine} onChange={(event) => setAsrEngine(event.target.value)}>
+            <option value="16k_zh_en">16k_zh_en（中英混合，推荐）</option>
+            <option value="Hy-ASR-3.0-preview">Hy-ASR-3.0-preview（大模型 2.0，5 分钟）</option>
+          </select>
+        </label>
+        <label>
+          热词表 ID（可选）
+          <input
+            value={asrHotwordId}
+            onChange={(event) => setAsrHotwordId(event.target.value)}
+            placeholder="腾讯云控制台创建的热词表 ID"
           />
         </label>
         <label>
@@ -1364,10 +1408,13 @@ function Settings({ notify }) {
             onChange={(event) => setRetentionDays(event.target.value)}
           />
         </label>
-        <p className="hint">音频仅发送到 Tailscale 私网中的转写服务；服务器不落盘。真实面试录音前必须告知对方。</p>
-        {interviewStatus?.token_configured && (
+        <p className="hint">
+          音频会发送到腾讯云实时 ASR；面试官声音与麦克风分两条 WebSocket，分别标记为“面试官/我”。
+          真实面试录音前必须告知对方。密钥只写入本机 .env，不会通过状态接口回显。
+        </p>
+        {interviewStatus?.secret_key_configured && (
           <div className="actions">
-            <button className="secondary" onClick={() => saveInterview(true)}>清除转写令牌</button>
+            <button className="secondary" onClick={() => saveInterview(true)}>清除 SecretKey</button>
           </div>
         )}
       </Panel>

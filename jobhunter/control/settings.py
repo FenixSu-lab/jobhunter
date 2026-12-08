@@ -43,12 +43,51 @@ def deepseek_status() -> dict:
 
 
 def interview_status() -> dict:
+    app_id = get_setting("TENCENT_ASR_APP_ID", "")
+    secret_id = get_setting("TENCENT_ASR_SECRET_ID", "")
+    secret_key = get_setting("TENCENT_ASR_SECRET_KEY", "")
     return {
-        "asr_url": get_setting("INTERVIEW_ASR_URL", ""),
-        "token_configured": bool(get_setting("INTERVIEW_ASR_TOKEN", "")),
+        "provider": "tencent",
+        "configured": bool(app_id and secret_id and secret_key),
+        "app_id": app_id,
+        "secret_id_configured": bool(secret_id),
+        "secret_key_configured": bool(secret_key),
+        "engine": get_setting("TENCENT_ASR_ENGINE", "16k_zh_en"),
+        "hotword_id": get_setting("TENCENT_ASR_HOTWORD_ID", ""),
         "retention_days": int(get_setting("INTERVIEW_RETENTION_DAYS", "7")),
-        "desktop_protocol": "jobhunter",
     }
+
+
+def update_interview(
+    *,
+    app_id: str | None = None,
+    secret_id: str = "",
+    secret_key: str = "",
+    engine: str | None = None,
+    hotword_id: str | None = None,
+    retention_days: int | None = None,
+    clear_secret_key: bool = False,
+) -> dict:
+    updates: dict[str, str] = {}
+    if app_id is not None:
+        updates["TENCENT_ASR_APP_ID"] = app_id.strip()
+    if secret_id.strip():
+        updates["TENCENT_ASR_SECRET_ID"] = secret_id.strip()
+    if clear_secret_key:
+        updates["TENCENT_ASR_SECRET_KEY"] = ""
+    elif secret_key.strip():
+        updates["TENCENT_ASR_SECRET_KEY"] = secret_key.strip()
+    if engine is not None and engine.strip():
+        updates["TENCENT_ASR_ENGINE"] = engine.strip()
+    if hotword_id is not None:
+        updates["TENCENT_ASR_HOTWORD_ID"] = hotword_id.strip()
+    if retention_days is not None:
+        updates["INTERVIEW_RETENTION_DAYS"] = str(
+            min(30, max(0, int(retention_days)))
+        )
+
+    _write_env(updates)
+    return interview_status()
 
 
 def _write_env(updates: dict[str, str]) -> None:
@@ -111,24 +150,3 @@ def update_deepseek(
     _write_env(updates)
     return deepseek_status()
 
-
-def update_interview(
-    *,
-    asr_url: str | None = None,
-    asr_token: str = "",
-    retention_days: int | None = None,
-    clear_asr_token: bool = False,
-) -> dict:
-    updates: dict[str, str] = {}
-    if asr_url is not None and asr_url.strip():
-        updates["INTERVIEW_ASR_URL"] = asr_url.strip()
-    if clear_asr_token:
-        updates["INTERVIEW_ASR_TOKEN"] = ""
-    elif asr_token.strip():
-        updates["INTERVIEW_ASR_TOKEN"] = asr_token.strip()
-    if retention_days is not None:
-        updates["INTERVIEW_RETENTION_DAYS"] = str(
-            min(30, max(0, int(retention_days)))
-        )
-    _write_env(updates)
-    return interview_status()

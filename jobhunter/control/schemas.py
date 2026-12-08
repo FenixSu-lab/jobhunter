@@ -50,10 +50,13 @@ class DeepSeekSettingsUpdate(BaseModel):
 
 
 class InterviewSettingsUpdate(BaseModel):
-    asr_url: str | None = None
-    asr_token: str = ""
+    app_id: str | None = None
+    secret_id: str = ""
+    secret_key: str = ""
+    engine: str | None = None
+    hotword_id: str | None = None
     retention_days: int | None = Field(default=None, ge=0, le=30)
-    clear_asr_token: bool = False
+    clear_secret_key: bool = False
 
 
 class BindingCreate(BaseModel):

@@ -4,7 +4,7 @@
 > 现在可以通过本地 Web 维护多版简历、配置策略、绑定多个平台账号、下发任务，
 > 并按简历版本和平台查看投递效果。实现、启动与测试说明见
 > [docs/V1_IMPLEMENTATION.md](docs/V1_IMPLEMENTATION.md)。
-> 实时面试助手（双轨录音、CPU 转写、顶部浮窗和模型问答）见
+> 实时面试助手（腾讯云 ASR 双轨录音、置顶浮窗和模型问答）见
 > [docs/INTERVIEW_ASSISTANT.md](docs/INTERVIEW_ASSISTANT.md)。
 
 用 Python + nodriver 驱动**本机真实 Chrome**，在多个招聘平台上完成
