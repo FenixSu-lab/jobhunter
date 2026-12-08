@@ -38,7 +38,7 @@ class TencentAsrConfig:
     app_id: str
     secret_id: str
     secret_key: str
-    engine: str = "16k_zh_en"
+    engine: str = "Hy-ASR-3.0-preview"
     hotword_id: str = ""
     hotword_list: str = ""
     vad_silence_ms: int = 600

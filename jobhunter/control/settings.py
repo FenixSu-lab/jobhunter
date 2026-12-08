@@ -52,7 +52,7 @@ def interview_status() -> dict:
         "app_id": app_id,
         "secret_id_configured": bool(secret_id),
         "secret_key_configured": bool(secret_key),
-        "engine": get_setting("TENCENT_ASR_ENGINE", "16k_zh_en"),
+        "engine": get_setting("TENCENT_ASR_ENGINE", "Hy-ASR-3.0-preview"),
         "hotword_id": get_setting("TENCENT_ASR_HOTWORD_ID", ""),
         "retention_days": int(get_setting("INTERVIEW_RETENTION_DAYS", "7")),
     }

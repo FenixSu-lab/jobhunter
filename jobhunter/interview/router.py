@@ -236,7 +236,7 @@ def _tencent_config() -> TencentAsrConfig:
         app_id=get_setting("TENCENT_ASR_APP_ID", "").strip(),
         secret_id=get_setting("TENCENT_ASR_SECRET_ID", "").strip(),
         secret_key=get_setting("TENCENT_ASR_SECRET_KEY", "").strip(),
-        engine=get_setting("TENCENT_ASR_ENGINE", "16k_zh_en").strip() or "16k_zh_en",
+        engine=get_setting("TENCENT_ASR_ENGINE", "Hy-ASR-3.0-preview").strip() or "Hy-ASR-3.0-preview",
         hotword_id=get_setting("TENCENT_ASR_HOTWORD_ID", "").strip(),
         hotword_list=get_setting("TENCENT_ASR_HOTWORD_LIST", "").strip(),
     )

@@ -32,15 +32,15 @@
 TENCENT_ASR_APP_ID=125xxxxxxxxx
 TENCENT_ASR_SECRET_ID=...
 TENCENT_ASR_SECRET_KEY=...
-TENCENT_ASR_ENGINE=16k_zh_en
+TENCENT_ASR_ENGINE=Hy-ASR-3.0-preview
 TENCENT_ASR_HOTWORD_ID=（可选）
 TENCENT_ASR_HOTWORD_LIST=（可选，如 RAG|10,Agent|10）
 ```
 
 也可以直接写入本机 `.env`。`.env` 已被 gitignore，不会进入仓库。
 
-- `16k_zh_en`：中英混合大模型引擎，适合技术面试，推荐默认。
-- `Hy-ASR-3.0-preview`：大模型 2.0，单次约 5 分钟；客户端会在 4.5 分钟无缝重连。
+- `Hy-ASR-3.0-preview`：大模型 2.0，单次约 5 分钟；客户端会在 4.5 分钟无缝重连，推荐默认。
+- `16k_zh_en`：大模型 1.0 中英引擎，长连接稳定，作为连续会议备选。
 - 腾讯云 ASR 2.0 约 1 元/小时/路；双通道一场 1 小时约 2 元。
 - 旧版 `INTERVIEW_ASR_URL` / `INTERVIEW_ASR_TOKEN` 已废弃，生产链路不再读取。
 

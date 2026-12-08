@@ -1253,7 +1253,7 @@ function Settings({ notify }) {
   const [asrAppId, setAsrAppId] = useState("");
   const [asrSecretId, setAsrSecretId] = useState("");
   const [asrSecretKey, setAsrSecretKey] = useState("");
-  const [asrEngine, setAsrEngine] = useState("16k_zh_en");
+  const [asrEngine, setAsrEngine] = useState("Hy-ASR-3.0-preview");
   const [asrHotwordId, setAsrHotwordId] = useState("");
   const [retentionDays, setRetentionDays] = useState(7);
 
@@ -1265,7 +1265,7 @@ function Settings({ notify }) {
       setBaseUrl(data.deepseek.base_url || "https://api.deepseek.com");
       setInterviewStatus(data.interview);
       setAsrAppId(data.interview?.app_id || "");
-      setAsrEngine(data.interview?.engine || "16k_zh_en");
+      setAsrEngine(data.interview?.engine || "Hy-ASR-3.0-preview");
       setAsrHotwordId(data.interview?.hotword_id || "");
       setRetentionDays(data.interview?.retention_days ?? 7);
     } catch (error) {
@@ -1353,8 +1353,7 @@ function Settings({ notify }) {
         <div className="metrics">
           <Metric label="服务" value="腾讯云 ASR 2.0" />
           <Metric label="状态" value={interviewStatus?.configured ? "已配置" : "未配置"} />
-          <Metric label="引擎" value={interviewStatus?.engine || asrEngine} />
-          <Metric label="本地留存" value={`${interviewStatus?.retention_days ?? retentionDays} 天`} />
+          <Metric label="引擎" value={interviewStatus?.engine || asrEngine} />          <Metric label="本地留存" value={`${interviewStatus?.retention_days ?? retentionDays} 天`} />
         </div>
         <label>
           AppID
@@ -1386,8 +1385,8 @@ function Settings({ notify }) {
         <label>
           识别引擎
           <select value={asrEngine} onChange={(event) => setAsrEngine(event.target.value)}>
-            <option value="16k_zh_en">16k_zh_en（中英混合，推荐）</option>
-            <option value="Hy-ASR-3.0-preview">Hy-ASR-3.0-preview（大模型 2.0，5 分钟）</option>
+            <option value="Hy-ASR-3.0-preview">Hy-ASR-3.0-preview（大模型 2.0，5 分钟，推荐）</option>
+            <option value="16k_zh_en">16k_zh_en（大模型 1.0，长连接）</option>
           </select>
         </label>
         <label>
