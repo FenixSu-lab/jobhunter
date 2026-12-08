@@ -1,0 +1,28 @@
+services:
+  interview-asr:
+    build: .
+    container_name: jobhunter-interview-asr
+    restart: unless-stopped
+    ports:
+      - "8766:8766"
+    environment:
+      PORT: "8766"
+      INTERVIEW_ASR_TOKEN: "${INTERVIEW_ASR_TOKEN}"
+      INTERVIEW_ASR_MAX_SESSIONS: "1"
+      INTERVIEW_ASR_ENGINE: "${INTERVIEW_ASR_ENGINE:-funasr}"
+      INTERVIEW_ASR_MODEL: "${INTERVIEW_ASR_MODEL:-paraformer-zh}"
+      INTERVIEW_ASR_VAD_MODEL: "${INTERVIEW_ASR_VAD_MODEL:-fsmn-vad}"
+      INTERVIEW_ASR_PUNC_MODEL: "${INTERVIEW_ASR_PUNC_MODEL:-ct-punc}"
+      INTERVIEW_ASR_PARTIAL_SECONDS: "1.8"
+      INTERVIEW_ASR_MIN_SEGMENT_SECONDS: "0.8"
+      INTERVIEW_ASR_SILENCE_SECONDS: "0.7"
+      INTERVIEW_ASR_MAX_SEGMENT_SECONDS: "18"
+    volumes:
+      - interview-models:/models
+    deploy:
+      resources:
+        limits:
+          memory: 24G
+
+volumes:
+  interview-models:

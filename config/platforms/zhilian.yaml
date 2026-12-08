@@ -1,0 +1,94 @@
+# ============================================================
+# 平台配置：智联招聘
+# ============================================================
+# 【智联特有决策】—— 这是你要求单独列出来的部分
+# ============================================================
+
+platform: zhilian
+display_name: 智联招聘
+enabled: true
+
+anti_bot:
+  detector: "未见 disable-devtool 强拦截"
+  solution: "nodriver 直接可用"
+  notes:
+    - "首页/搜索页可直接加载"
+
+# ------------------------------------------------------------
+# ★ 智联特有：页面状态优先
+# ------------------------------------------------------------
+layout: state-first
+layout_decision: |
+  搜索页首屏会把 20 条岗位及详情写入 window.__INITIAL_STATE__.positionList。
+  优先直接读取该状态，避免两排卡片布局下逐张点击。
+  投递使用页面自带 job-apply 组件：
+    1. 打开岗位详情 URL
+    2. 调用 JobDetailSummary.handleApply()
+    3. 监听 /c/pc/alan/jobs/application 的真实响应
+  只有旧页面或状态缺失时才回退到卡片/面板点击。
+
+# 当前页面岗位项包含稳定 positionURL 和岗位编号
+has_stable_job_url: true
+recompute_id_from_panel: false
+
+profile_dir: _profile_zhilian
+
+# 城市码（实测：杭州=653，北京=530）
+city_codes:
+  "": ""
+  全国: ""
+  杭州: "653"
+  北京: "530"
+  上海: "538"
+  广州: "763"
+  深圳: "765"
+  成都: "801"
+  南京: "635"
+  武汉: "736"
+  西安: "854"
+  苏州: "639"
+  天津: "531"
+  重庆: "551"
+
+limits:
+  daily_greet: 90
+  default_interval: 18
+  enrich_interval: 1.5
+
+search:
+  url_template: "https://www.zhaopin.com/jobs/?kw={keyword}&jl={city_code}"
+  results_per_page: 20
+  # 卡片渲染慢，需要等标题出现
+  wait_cards_ready_seconds: 30
+
+selectors:
+  job_card: ".job-card"
+  job_title: ".vue-clamp__text"
+  job_salary: ".job-card__salary"
+  job_company: ".job-card__company-name"
+  job_tags: ".job-card__skill-tag"
+  detail_panel: ".job-split-layout__right"
+  detail_title: ".job-detail-summary__title"
+  detail_company: ".job-detail-summary__company"
+  detail_section: ".job-detail-section"
+  detail_jd_headings: "职位描述|岗位职责|工作职责|岗位要求|任职要求|职位要求"
+
+# 投递动作（两种：投递简历 / 开启对话）
+action:
+  type: apply_or_chat
+  # 智联部分岗位只有「先聊一聊」
+  fallback_to_chat: true
+  # 关闭对话也算成功（用户要求：开启对话本身有价值）
+  chat_opened_counts_as_success: true
+  supports_personal_message: true
+  verify_by: page_state
+  # 「继续沟通」= 对话早已开启，也算成功
+  already_chat_markers: ["继续沟通", "继续聊"]
+
+# 已知坑
+known_issues:
+  - "无稳定岗位 URL，只能点卡片，必须校验面板标题"
+  - "卡片容器先渲染、标题后渲染，需等标题出现再点"
+  - "薪资单位是『万』，需换算成 K 才能参与打分"
+  - "在线简历：已保存的个人优势不可编辑（只能删除后新增），个人优势上限 500 字"
+  - "附件上传是自定义组件，DOM 无 input[type=file]，需 CDP 拦截文件选择框"

@@ -1,0 +1,53 @@
+# 测试专用简历档案（虚构内容，不含任何真实个人信息）
+resume_id: test_fde
+display_name: "测试用 FDE 档案"
+strategy_name: "测试策略：FDE / AI 应用交付"
+direction: "企业数字化落地与系统实施"
+
+expected_positions:
+  - FDE前线部署工程师
+  - AI应用交付工程师
+  - 数字化实施工程师
+  - AI应用开发工程师
+
+search_keywords:
+  - FDE
+  - AI应用交付
+  - 大模型应用开发
+  - RAG
+  - 私有化部署
+
+files:
+  text: tests/fixtures/test_resume.txt
+  attachment_pdf: resume_files/attachment.pdf
+  source_html: resume_files/source.html
+
+skill_tags:
+  - Python
+  - RAG
+  - Agent
+  - 私有化部署
+  - 系统集成
+
+experience_bank:
+  驻场交付:
+    - "在客户现场驻场交付过生产系统，负责调研、部署、验收和培训。"
+  私有化部署:
+    - "在客户内网做过私有化部署、权限分级和 K8s 编排。"
+  RAG知识库:
+    - "做过 RAG 知识库，包含切分、检索、重排和评测。"
+  Agent编排:
+    - "做过 Agent 工具调用和跨系统取数。"
+  数据集成:
+    - "做过 ERP、MES、CRM 多系统数据打通。"
+  工业制造:
+    - "做过制造业客户的数字化项目。"
+  需求拆解:
+    - "先梳理客户现状和卡点，再拆成可交付模块。"
+
+closing_lines:
+  high: "这个方向我有相关经验，方便聊下吗"
+  medium: "有兴趣可以细聊下"
+  low: "方便的话想了解下团队情况"
+
+greeting_max_chars: 100

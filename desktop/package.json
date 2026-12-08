@@ -1,0 +1,38 @@
+{
+  "name": "jobhunter-interview-desktop",
+  "version": "0.1.0",
+  "description": "Global interview overlay for the JobHunter workbench",
+  "author": "JobHunter",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "package": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.jobhunter.interview",
+    "productName": "JobHunter Interview",
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "protocols": [
+      {
+        "name": "JobHunter Interview",
+        "schemes": ["jobhunter"]
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
